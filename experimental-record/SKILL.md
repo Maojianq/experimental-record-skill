@@ -21,14 +21,38 @@ Principle: eLabFTW records are curated archival summaries, not full execution lo
 
 ## 2. Access
 
-Use the eLabFTW API through the agent's configuration layer.
+### 2.1 Environment Variables
 
-The configuration layer may provide:
-- eLabFTW instance URL
-- API key or authenticated session
-- Project or team mapping
+Read eLabFTW credentials from environment variables:
+
+- `ELABFTW_URL` — eLabFTW instance URL (e.g. `https://your-instance/login.php`)
+- `ELABFTW_API_KEY` — API key with write permission
+
+In Windows, the API key is stored as a User-level environment variable. Retrieve it via PowerShell:
+
+```powershell
+[System.Environment]::GetEnvironmentVariable('ELABFTW_API_KEY','User')
+```
+
+Derive the API base URL by stripping `/login.php` from `ELABFTW_URL`.
 
 Credentials must not be written into this skill, project files, records, logs, or prompts.
+
+### 2.2 API Usage
+
+Construct the API endpoint from `ELAB_URL = ELABFTW_URL.replace("/login.php", "")`.
+
+Common endpoints:
+- `GET /api/v2/experiments_templates` — list available templates
+- `GET /api/v2/experiments_templates/<id>` — read template body
+- `GET /api/v2/experiments` — list experiments
+- `GET /api/v2/experiments/<id>` — read experiment
+- `POST /api/v2/experiments` — create experiment
+- `PATCH /api/v2/experiments/<id>` — update experiment body
+
+The API does not return JSON body on successful POST (status 201); this is normal.
+
+### 2.3 Permission Model
 
 Default mode is read-only.
 
@@ -54,16 +78,33 @@ Do not hard-code the full template body in this skill. Prefer reading the latest
 
 ## 4. Drafting Rules
 
+### 4.1 Record Body Format
+
+All experiment record bodies must use **HTML format**, not Markdown. eLabFTW stores and renders body content as HTML via CKEditor. Valid tags include:
+
+- `<h1>Title</h1>` — main title
+- `<h2>Section Title</h2>` — section headings
+- `<p>Text content</p>` — paragraph
+- `<p>&nbsp;</p>` — blank line separator
+- `<strong>bold text</strong>` — emphasis
+- `<input type="checkbox" checked="checked" disabled="disabled">` — completed item
+- `<input type="checkbox" disabled="disabled">` — pending item
+- `style="padding-left:30px;"` — indented sub-items
+
+Use the `•` bullet character for list items inside `<p>` tags.
+
+### 4.2 Content Rules
+
 Draft records by filling the selected template, not by copying the full analysis context.
 
 For bioinformatics records, summarize only:
 - Task name
 - Background and goal
-- Input data
+- **Input data with absolute paths** — use full absolute Windows paths (e.g. `D:/path/expr_all_normalized.RData`)
 - Environment and tools
-- Core workflow
+- **Core workflow with script paths** — reference the main analysis script by its full absolute path (e.g. `D:/path/run_go_kegg_enrichment.R`)
 - Key parameters and rationale
-- Output paths
+- Output paths (absolute)
 - Key figures or attachments
 - Conclusion, issues, and next steps
 
@@ -74,7 +115,7 @@ Do not paste:
 - Credentials
 - Unreviewed temporary files
 
-Use paths, commit IDs, manifest entries, and record links for traceability.
+Use commit IDs, manifest entries, and record links for traceability in addition to absolute paths.
 
 ## 5. Write Plan
 
@@ -83,9 +124,10 @@ Before writing to eLabFTW, prepare a plan containing:
 - Selected template
 - Record type
 - Proposed title
-- Main sections to be filled
+- Main sections to be filled (using HTML format)
 - Related project-memory references
 - Related prior eLabFTW records
+- Absolute paths of input data, scripts, and outputs
 - Whether figures/images should be uploaded
 - Verification method
 - Non-deletion rollback or correction method
@@ -102,7 +144,43 @@ If images are requested, list:
 
 Default behavior: do not upload images unless explicitly approved.
 
-## 6. Record Types
+## 6. HTML Format Template
+
+When creating experiment record body content, use this HTML structure as a template:
+
+```html
+<h1>任务名称: [analysis task name]</h1>
+
+<h2>1. 背景与目标</h2>
+<p>• [scientific question or background]</p>
+<p>• [expected output]</p>
+
+<h2>2. 输入数据</h2>
+<p>• [absolute path to input file 1]</p>
+<p>• [absolute path to input file 2]</p>
+
+<h2>3. 环境与工具</h2>
+<p>• [software/tool versions]</p>
+
+<h2>4. 核心流程</h2>
+<p>1. [step 1 description]</p>
+<p>2. [step 2 description]</p>
+<p>&nbsp;</p>
+<p><strong>关键结果:</strong></p>
+<p>• [key finding 1]</p>
+<p>• [key finding 2]</p>
+
+<h2>5. 输出归档</h2>
+<p>• [absolute path to main script]</p>
+<p>• [absolute path to output file 1]</p>
+
+<h2>6. 结论与备注</h2>
+<p><input type="checkbox" checked="checked" disabled="disabled"> [completed item]</p>
+<p><input type="checkbox" disabled="disabled"> [pending item]</p>
+<p>• 相关记录: [ELN:id]</p>
+```
+
+## 7. Record Types
 
 Common record types:
 - analysis_run
@@ -113,7 +191,7 @@ Common record types:
 
 Record type may be represented as a title prefix, tag, or body field depending on the eLabFTW instance.
 
-## 7. Citation Contract
+## 8. Citation Contract
 
 Use this format when citing eLabFTW records:
 
@@ -131,7 +209,7 @@ eLabFTW records may reference project memory documents such as:
 
 Do not duplicate project memory content. Cite it.
 
-## 8. After Writing
+## 9. After Writing
 
 After an approved write, verify by reading back:
 - Record ID
